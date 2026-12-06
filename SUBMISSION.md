@@ -1,3 +1,15 @@
+Submission Header : Problem Statement 1 – High-Precision Bond Pricing Engine
+
+Candidate Name  : Kudum Jeevana
+
+Institution & Roll Identifier:Vellore Institute of Technology (VIT), Vellore | 23BCE0305
+
+GitHub Repository Link : https://github.com/Jeevana25/Wisebond
+
+Target Commit Hash: 310444a1ba9247f0919b28feab4cd2faa2f1be42
+
+
+
 ## 1. Problem Definition
 Price fixed-income instruments deterministically and with high precision across day-count conventions, coupon schedules and yields, then expose risk measures and batch throughput. Binary floating point and silent convention fallbacks produce wrong, irreproducible prices.
 

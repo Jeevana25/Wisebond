@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiseBond</title><style>
+:root{--bg:#0B1220;--side:#111827;--card:#172033;--p:#3B82F6;--s:#06B6D4;--m:#94a3b8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:14px system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:210px;background:var(--side);padding:16px;flex-shrink:0}nav h1{margin:0;font-size:18px;letter-spacing:2px}nav small{color:var(--m)}
+nav a{display:block;padding:9px 10px;margin-top:6px;border-radius:6px;color:var(--m);cursor:pointer}nav a.on{background:var(--p);color:#fff}
+main{flex:1;padding:20px;min-width:0}.top{display:flex;justify-content:space-between;color:var(--m);margin-bottom:14px}
+.card{background:var(--card);border-radius:8px;padding:16px;margin-bottom:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;color:var(--m);font-size:12px}input,select,textarea{width:100%;padding:7px;background:var(--bg);color:#fff;border:1px solid #334155;border-radius:5px}
+button{background:var(--p);color:#fff;border:0;padding:8px 14px;border-radius:5px;cursor:pointer;margin:8px 6px 0 0}button.alt{background:#334155}button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #26334d;text-align:right;font-size:13px}th:first-child,td:first-child{text-align:left}
+.kv{background:var(--bg);padding:10px;border-radius:6px}.kv b{display:block;color:var(--s);font-size:16px}.err{color:#f87171}.ok{color:#4ade80}.sec{display:none}.sec.on{display:block}
+canvas{width:100%;height:220px;background:var(--bg);border-radius:6px;margin-top:8px}@media(max-width:700px){body{flex-direction:column}nav{width:auto}}</style></head><body>
+<nav><h1>WISEBOND</h1><small>Bond Pricing &amp; Risk Intelligence</small>
+<a data-p="dash">Dashboard</a><a data-p="curve">Yield Curves</a><a data-p="md">Market Data</a><a data-p="calc" class="on">Pricing Calculator</a><a data-p="cf">Cash Flows</a><a data-p="risk">Risk Analytics</a><a data-p="batch">Batch Pricing</a>
+<a data-p="bonds">Bond Management</a><a data-p="el">Elasticity</a><a data-p="audit">Audit Logs</a><a data-p="docs">Documentation</a></nav>
+<main><div class="top"><span id="title">Pricing Calculator</span><span id="status">connecting…</span></div><div id="msg"></div>
+<div class="card" id="form"><div class="grid">
+<div><label>Name</label><input id="name" value="Sample 5% 2030"></div><div><label>Face</label><input id="face" value="1000"></div>
+<div><label>Coupon % </label><input id="coupon" value="5"></div><div><label>Issue</label><input id="issue" type="date" value="2020-01-15"></div>
+<div><label>Settlement</label><input id="settle" type="date" value="2024-03-10"></div><div><label>Maturity</label><input id="maturity" type="date" value="2030-07-15"></div>
+<div><label>Frequency</label><select id="freq"><option value="1">Annual</option><option value="2" selected>Semiannual</option><option value="4">Quarterly</option><option value="12">Monthly</option></select></div>
+<div><label>Day count</label><select id="conv"></select></div><div><label>Redemption (per 100)</label><input id="red" value="100"></div>
+<div><label>Long first stub</label><select id="lf"><option value="">No (short)</option><option value="1">Yes</option></select></div><div><label>Mode</label><select id="mode"><option value="y">Yield → Price</option><option value="p">Price → Yield</option></select></div>
+<div><label>Yield % / Clean price</label><input id="val" value="4"></div></div>
+<button id="go">Calculate</button><button class="alt" id="reset">Reset</button><button class="alt" id="save">Save bond</button></div>
+<div class="sec on" id="calc"><div class="card"><div class="grid" id="res"><span style="color:var(--m)">No result yet.</span></div></div></div>
+<div class="sec" id="dash"><div class="card"><div class="grid" id="dk"></div><h4>Recent activity (from audit log)</h4><table id="dr"></table></div></div>
+<div class="sec" id="cf"><div class="card"><canvas id="cfc"></canvas><button id="cfgo">Load cash flows</button><button class="alt" id="cfcsv">Export CSV</button><div style="overflow:auto"><table id="cft"></table></div></div></div>
+<div class="sec" id="risk"><div class="card"><canvas id="rkc"></canvas><button id="rkgo">Run risk &amp; sensitivity</button><div class="grid" id="rk"></div><table id="sens"></table></div></div>
+<div class="sec" id="batch"><div class="card"><p>CSV columns: face,coupon_rate_pct,issue,settle,maturity,freq,convention,yield_pct</p><input type="file" id="file" accept=".csv"><button id="bgo">Upload &amp; price</button><button class="alt" id="bsample">Sample CSV</button><button class="alt" id="bexp">Export results</button><table id="bt"></table></div></div>
+<div class="sec" id="bonds"><div class="card"><input id="q" placeholder="Search…"><table id="bl"></table></div></div>
+<div class="sec" id="el"><div class="card"><p>Enter rows: date,price,quantity (user-supplied observations only; nothing is pre-filled).</p><textarea id="eltxt" rows="6" placeholder="2024-01-01,10,100&#10;2024-02-01,11,90"></textarea><button id="elgo">Compute elasticity</button><div id="elr"></div></div></div>
+<div class="sec" id="audit"><div class="card"><button id="aud">Refresh</button><div style="overflow:auto"><table id="at"></table></div></div></div>
+<div class="sec" id="curve"><div class="card"><div class="grid"><div><label>Curve name</label><input id="cvn" value="Demo curve"></div><div><label>Source</label><input id="cvs" value="Manual entry"></div><div><label>Synthetic?</label><select id="cvy"><option value="1">Yes (demo data)</option><option value="">No</option></select></div></div>
+<label>Points: tenor_years,zero_rate_pct per line</label><textarea id="cvt" rows="4" placeholder="0.5,3.5&#10;2,4.0&#10;10,4.8"></textarea><button id="cvgo">Create curve</button><button class="alt" id="cvprice">Price form bond on selected curve</button><div id="cvres"></div>
+<canvas id="cvc"></canvas><table id="cvp"></table><h4>Curves</h4><table id="cvl"></table></div></div>
+<div class="sec" id="md"><div class="card"><div class="grid"><div><label>Name</label><input id="qn"></div><div><label>Value</label><input id="qv"></div><div><label>Source</label><input id="qs"></div><div><label>As of</label><input id="qd" type="date"></div><div><label>Synthetic?</label><select id="qy"><option value="">No</option><option value="1">Yes</option></select></div></div><button id="qgo">Add quote</button><table id="ql"></table></div></div>
+<div class="sec" id="docs"><div class="card"><h3>Methodology</h3><p>All numbers come from the backend (Python Decimal, 40 digits). Prices are per 100 face. Dirty = Clean + Accrued. Yields are periodically compounded at the coupon frequency. Day counts: ACT/ACT ISDA &amp; ICMA, ACT/360, ACT/365F, 30/360US, 30E/360. YTM: bisection on [-50%, 500%] with repricing check. Risk: analytical Macaulay/Modified/Convexity/DV01 (price change per +1bp, per 100), sensitivity by full repricing.</p><h3>Limitations</h3><p>Fixed-rate and zero-coupon only; no floating-rate pricing; no holiday calendars; long stub uses a single stretched ICMA period; curve pricing is fixed-rate only with annual-compounded zero rates and no extrapolation; SQLite persistence. API docs: <a href="/docs" style="color:var(--s)">/docs</a></p></div></div></main>
+<script>
+const $=id=>document.getElementById(id);let last=[],batchRes=[];
+async function api(path,opt){const r=await fetch('/api/v1'+path,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||JSON.stringify(j.detail||j));return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+function note(t,ok){$('msg').innerHTML=`<div class="card ${ok?'ok':'err'}">${t}</div>`;}
+function payload(){const o={name:$('name').value,face:$('face').value,coupon_rate_pct:$('coupon').value,issue:$('issue').value,settle:$('settle').value,maturity:$('maturity').value,freq:+$('freq').value,convention:$('conv').value,redemption:$('red').value,long_first:$('lf').value==='1'};
+ if($('mode').value==='y')o.yield_pct=$('val').value;else o.clean_price=$('val').value;return o}
+const kv=(k,v)=>`<div class="kv">${k}<b>${v}</b></div>`;const f4=x=>(+x).toFixed(4);
+async function guard(btn,fn){btn.disabled=true;try{$('msg').innerHTML='';await fn()}catch(e){note(e.message,false)}btn.disabled=false}
+$('go').onclick=()=>guard($('go'),async()=>{const r=await post('/price',payload());
+ $('res').innerHTML=kv('Clean price',f4(r.clean))+kv('Dirty price',f4(r.dirty))+kv('Accrued (per 100)',f4(r.accrued))+kv('YTM %',(+r.ytm_pct).toFixed(6))+kv('Next coupon',r.next_coupon)+kv('Remaining coupons',r.remaining_coupons)+(r.iterations?kv('Solver iterations / repricing err',r.iterations+' / '+r.repricing_error):'')});
+$('reset').onclick=()=>{$('res').innerHTML='';$('msg').innerHTML=''};
+$('save').onclick=()=>guard($('save'),async()=>{await post('/bonds',payload());note('Bond saved',true);loadBonds()});
+function table(el,rows,cols){el.innerHTML='<tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>`<td>${r[c]??''}</td>`).join('')+'</tr>').join('')}
+function needY(){if($('mode').value!=='y'){throw new Error('Set mode to Yield → Price and enter a yield for this view.')}}
+$('cfgo').onclick=()=>guard($('cfgo'),async()=>{needY();last=await post('/cashflows',payload());chart('cfc',last.map(r=>r.payment_date),last.map(r=>+r.total));table($('cft'),last.map(r=>({...r,t_years:f4(r.t_years),discount_factor:(+r.discount_factor).toFixed(6),present_value:f4(r.present_value),coupon:f4(r.coupon),principal:f4(r.principal),total:f4(r.total)})),['payment_date','accrual_start','accrual_end','coupon','principal','total','discount_factor','present_value'])});
+function dl(name,txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;a.click()}
+const toCsv=r=>r.length?Object.keys(r[0]).join(',')+'\n'+r.map(x=>Object.values(x).join(',')).join('\n'):'';
+$('cfcsv').onclick=()=>last.length?dl('cashflows.csv',toCsv(last)):note('Load cash flows first',false);
+$('rkgo').onclick=()=>guard($('rkgo'),async()=>{needY();const p=payload();const r=await post('/analytics/risk',p);
+ $('rk').innerHTML=kv('Macaulay (yrs)',f4(r.macaulay))+kv('Modified',f4(r.modified))+kv('Convexity',f4(r.convexity))+kv('Dollar duration',f4(r.dollar_duration))+kv('DV01 (per 100)',(+r.dv01).toFixed(6));
+ const s=await post('/analytics/sensitivity',p);{const ss=[...s].filter(x=>!x.error).sort((a,b)=>a.shock_bps-b.shock_bps);chart('rkc',ss.map(x=>x.shock_bps+'bp'),ss.map(x=>+x.dirty))}table($('sens'),s.map(x=>({shock_bps:x.shock_bps,dirty:x.error||f4(x.dirty),change:x.change?f4(x.change):'',pct:x.pct?f4(x.pct)+'%':''})),['shock_bps','dirty','change','pct'])});
+$('bsample').onclick=()=>dl('sample_bonds.csv','face,coupon_rate_pct,issue,settle,maturity,freq,convention,yield_pct\n1000,5,2020-01-15,2024-03-10,2030-07-15,2,30/360US,4\n1000,0,2022-01-01,2024-03-10,2029-01-01,1,ACT/365F,3\n1000,5,2020-01-15,2024-03-10,2030-07-15,3,30/360US,4\n');
+$('bgo').onclick=()=>guard($('bgo'),async()=>{const f=$('file').files[0];if(!f)throw new Error('Choose a CSV file');if(f.size>5e6)throw new Error('File too large');
+ batchRes=await api('/price/batch/csv',{method:'POST',body:await f.text()});table($('bt'),batchRes.map(r=>({row:r.index+1,status:r.ok?'OK':'FAILED',clean:r.ok?f4(r.result.clean):'',dirty:r.ok?f4(r.result.dirty):'',detail:r.error||''})),['row','status','clean','dirty','detail'])});
+$('bexp').onclick=()=>batchRes.length?dl('batch_results.csv',toCsv(batchRes.map(r=>({index:r.index,ok:r.ok,clean:r.result?.clean||'',dirty:r.result?.dirty||'',error:(r.error||'').replace(/,/g,';')})))):note('Run a batch first',false);
+async function loadBonds(){const b=await api('/bonds');const q=$('q').value.toLowerCase();
+ table($('bl'),b.filter(x=>(x.name||'').toLowerCase().includes(q)).map(x=>({...x,actions:`<button onclick="useBond(${x.id})">Load</button><button class="alt" onclick="delBond(${x.id})">Delete</button>`})),['id','name','face','coupon_rate_pct','maturity','convention','actions'])}
+$('q').oninput=loadBonds;
+window.useBond=async id=>{const b=await api('/bonds/'+id);$('name').value=b.name;$('face').value=b.face;$('coupon').value=b.coupon_rate_pct;$('issue').value=b.issue;$('settle').value=b.settle;$('maturity').value=b.maturity;$('freq').value=b.freq;$('conv').value=b.convention;note('Loaded into calculator',true)};
+window.delBond=async id=>{if(confirm('Delete bond '+id+'?')){await api('/bonds/'+id,{method:'DELETE'});loadBonds()}};
+$('elgo').onclick=()=>guard($('elgo'),async()=>{const obs=$('eltxt').value.trim().split('\n').filter(Boolean).map(l=>{const [d,p,q]=l.split(',').map(s=>s.trim());return{date:d,price:p,quantity:q}});
+ const r=await post('/analytics/elasticity',obs);$('elr').innerHTML=r.elasticity===null?`<p class="err">${r.interpretation}</p>`:`<p>Elasticity: <b>${f4(r.elasticity)}</b> (${r.n_pairs} pairs) — ${r.interpretation}</p>`+(r.warnings.map(w=>`<p class="err">${w}</p>`).join(''))});
+$('aud').onclick=()=>guard($('aud'),async()=>{const a=await api('/audit');table($('at'),a.map(x=>({id:x.id,request_id:x.request_id,kind:x.kind,ts:x.ts,ms:(+x.ms).toFixed(2),engine:x.engine_version,error:x.error||''})),['id','request_id','kind','ts','ms','engine','error'])});
+
+function chart(id,xs,ys){const c=$(id),g=c.getContext('2d');c.width=c.clientWidth||600;c.height=220;g.clearRect(0,0,c.width,c.height);if(!ys.length)return;
+ const mn=Math.min(...ys),mx=Math.max(...ys),px=48,W=c.width-px-12,H=165,n=ys.length,X=i=>px+(n>1?i/(n-1):.5)*W,Y=y=>12+(mx===mn?H/2:(1-(y-mn)/(mx-mn))*H);
+ g.strokeStyle='#06B6D4';g.fillStyle='#94a3b8';g.beginPath();ys.forEach((y,i)=>i?g.lineTo(X(i),Y(y)):g.moveTo(X(i),Y(y)));g.stroke();
+ ys.forEach((y,i)=>{g.beginPath();g.arc(X(i),Y(y),3,0,7);g.fillStyle='#3B82F6';g.fill()});g.fillStyle='#94a3b8';g.fillText(mx.toFixed(3),2,16);g.fillText(mn.toFixed(3),2,176);
+ xs.forEach((x,i)=>{if(i%Math.ceil(n/6)===0)g.fillText(x,X(i)-14,204)})}
+async function loadDash(){const d=await api('/dashboard');$('dk').innerHTML=kv('Bonds',d.bonds)+kv('Successful calculations',d.calculations)+kv('Failed requests',d.failed)+kv('Yield curves',d.curves)+kv('Market quotes',d.quotes);
+ table($('dr'),d.recent.map(r=>({id:r.id,kind:r.kind,ts:r.ts,ms:(+r.ms).toFixed(2),status:r.error?'ERROR':'OK'})),['id','kind','ts','ms','status'])}
+let curveSel=null;
+async function loadCurves(){const c=await api('/market-data/curves');table($('cvl'),c.map(x=>({id:x.id,name:x.name,version:'v'+x.version,source:x.source,synthetic:x.synthetic?'SYNTHETIC DEMO':'no',created:x.created,actions:`<button onclick="pickCurve(${x.id})">Select</button><button class="alt" onclick="delCurve(${x.id})">Delete</button>`})),['id','name','version','source','synthetic','created','actions'])}
+window.pickCurve=async id=>{const c=await api('/market-data/curves/'+id);curveSel=id;table($('cvp'),c.points.map(p=>({tenor_years:p.tenor_years,zero_rate_pct:f4(p.zero_rate_pct),discount_factor:(+p.discount_factor).toFixed(6)})),['tenor_years','zero_rate_pct','discount_factor']);chart('cvc',c.points.map(p=>p.tenor_years),c.points.map(p=>+p.zero_rate_pct))};
+window.delCurve=async id=>{if(confirm('Delete curve '+id+'?')){await api('/market-data/curves/'+id,{method:'DELETE'});if(curveSel===id)curveSel=null;loadCurves()}};
+$('cvgo').onclick=()=>guard($('cvgo'),async()=>{const points=$('cvt').value.trim().split('\n').filter(Boolean).map(l=>{const [t,z]=l.split(',').map(s=>s.trim());return{tenor_years:t,zero_rate_pct:z}});
+ const r=await post('/market-data/curves',{name:$('cvn').value,source:$('cvs').value,synthetic:$('cvy').value==='1',points});note('Curve created (v'+r.version+')',true);await loadCurves();pickCurve(r.id)});
+$('cvprice').onclick=()=>guard($('cvprice'),async()=>{if(!curveSel)throw new Error('Select a curve first');const r=await post('/price/curve',{...payload(),curve_id:curveSel});
+ $('cvres').innerHTML=`<p>Curve v${r.curve_version}${r.synthetic_curve?' (SYNTHETIC demo data)':''}: clean <b>${f4(r.clean)}</b>, dirty <b>${f4(r.dirty)}</b>, accrued ${f4(r.accrued)}</p>`});
+async function loadQ(){const q=await api('/market-data');table($('ql'),q.map(x=>({...x,synthetic:x.synthetic?'SYNTHETIC':'no',stale:x.stale?'STALE (>7d)':'ok',actions:`<button class="alt" onclick="delQ(${x.id})">Delete</button>`})),['id','name','value','source','as_of','synthetic','stale','actions'])}
+window.delQ=async id=>{await api('/market-data/'+id,{method:'DELETE'});loadQ()};
+$('qgo').onclick=()=>guard($('qgo'),async()=>{await post('/market-data',{name:$('qn').value,value:$('qv').value,source:$('qs').value,as_of:$('qd').value,synthetic:$('qy').value==='1'});note('Quote added',true);loadQ()});
+const titles={dash:'Dashboard',curve:'Yield Curves',md:'Market Data',calc:'Pricing Calculator',cf:'Cash Flows',risk:'Risk Analytics',batch:'Batch Pricing',bonds:'Bond Management',el:'Elasticity',audit:'Audit Logs',docs:'Documentation'};
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x===a));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===a.dataset.p));
+ $('title').textContent=titles[a.dataset.p];$('form').style.display=['calc','cf','risk','curve'].includes(a.dataset.p)?'block':'none';$('msg').innerHTML='';if(a.dataset.p==='bonds')loadBonds();if(a.dataset.p==='audit')$('aud').click();if(a.dataset.p==='dash')loadDash();if(a.dataset.p==='curve')loadCurves();if(a.dataset.p==='md')loadQ()});
+api('/health').then(h=>{$('status').textContent='● backend v'+h.engine_version;$('status').style.color='#4ade80';$('conv').innerHTML=h.conventions.map(c=>`<option>${c}</option>`).join('');$('conv').value='30/360US'}).catch(()=>{$('status').textContent='● backend offline';$('status').style.color='#f87171'});
+</script></body></html>
